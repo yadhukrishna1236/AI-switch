@@ -146,9 +146,9 @@
   const modelButtons = document.querySelectorAll(".models button");
   const names = { groq: "Groq", gemini: "Gemini" };
   let provider = "groq";
-  let conversationId = null;  // null means a new chat
+  let conversationId = null;
   let busy = false;
-  let chats = [];    // saved in this browser: [{ id, title, messages }]
+  let chats = [];
   let current = null;
   try { chats = JSON.parse(localStorage.getItem("aiswitch-chats")) || []; } catch {}
 
@@ -177,7 +177,8 @@
     renderHistory();
   }
 
-  // Handles **bold** and `code` inside one line.
+
+
   function inline(target, line) {
     line.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
       if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
@@ -217,7 +218,6 @@
     return node;
   }
 
-  // Shows ``` blocks as code. Uses textContent only, so replies can't inject HTML.
   function format(reply) {
     const body = element("div", "");
     reply.split("```").forEach((part, i) => {
@@ -308,7 +308,7 @@
     } catch (error) {
       typing.remove();
       add(element("div", "msg error", error.message));
-      if (!text.value) text.value = message;  // put it back so you can retry
+      if (!text.value) text.value = message;
     }
     setBusy(false);
     text.focus();
