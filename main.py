@@ -2,12 +2,20 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Literal
+from fastapi.responses import FileResponse
 
 from db import (Conversation, add_message, create_conversation,
                 get_messages, get_session)
 from providers import ProviderError, get_provider
 
 app = FastAPI()
+
+
+
+@app.get("/")
+def home():
+    return FileResponse("frontend/index.html")
+
 
 class ChatRequest(BaseModel):
     message:str

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Switch</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --side: #f3f4f7; --surface: #ffffff; --text: #181a20;
+    --muted: #626877; --line: #dfe1e8; --code: #f3f4f7; --error: #b42318;
+    --accent: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #17181d; --side: #101116; --surface: #202229; --text: #e9eaf0;
+      --muted: #9a9fae; --line: #30333d; --code: #101116; --error: #ff8a80;
+      --accent: #fb8c4e;
+    }
+    body[data-model="gemini"] { --accent: #7aa2ff !important; }
+  }
+  body[data-model="gemini"] { --accent: #1d4ed8; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; height: 100dvh; background: var(--bg); color: var(--text);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  aside { width: 250px; flex: none; display: flex; flex-direction: column; gap: 20px;
+          padding: 16px; background: var(--side); border-right: 1px solid var(--line); }
+  .brand { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+  #newChat { padding: 9px 12px; text-align: left; }
+  .models { display: grid; gap: 6px; }
+  .models p { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+  .models button { text-align: left; padding: 8px 12px; background: transparent; border-color: transparent; }
+  .models button[aria-pressed="true"] { background: var(--surface); border-color: var(--accent); }
+  .models small { display: block; color: var(--muted); font-size: 12px; }
+
+  .history { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .history p { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+  .history button { flex: none; text-align: left; padding: 6px 10px; font-size: 14px; background: transparent;
+                    border-color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history button.active { background: var(--surface); border-color: var(--line); }
+  .body code { background: var(--code); border-radius: 4px; padding: 1px 5px; font-size: .9em; }
+  .body.head { font-weight: 700; font-size: 18px; }
+  .who small { font-weight: 400; color: var(--muted); margin-left: 8px; }
+
+  main { min-height: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #scroll { flex: 1; overflow-y: auto; padding: 24px 16px; }
+  #chat, #empty, .composer-wrap { width: 100%; max-width: 760px; margin: 0 auto; }
+
+  #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  #empty h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 8px; }
+  #empty p { color: var(--muted); margin: 0 0 24px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { padding: 8px 14px; border-radius: 99px; font-size: 14px; }
+  .chips button:hover { border-color: var(--accent); }
+  [hidden] { display: none !important; }
+
+  .msg { margin-bottom: 24px; overflow-wrap: anywhere; }
+  .body { white-space: pre-wrap; }
+  .user { display: flex; justify-content: flex-end; }
+  .user .body { max-width: 80%; padding: 10px 16px; background: var(--side);
+                border: 1px solid var(--line); border-radius: 18px 18px 4px 18px; }
+  .ai { border-left: 2px solid var(--c); padding-left: 16px; }
+  .ai.groq { --c: #ea580c; } .ai.gemini { --c: #3b6fe8; }
+  .who { font-weight: 600; font-size: 14px; color: var(--c); }
+  .error { color: var(--error); border: 1px solid var(--error); border-radius: 8px; padding: 10px 14px; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+        padding: 12px; overflow-x: auto; white-space: pre; font-size: 14px; }
+  .copy { margin-top: 6px; font-size: 13px; padding: 2px 10px; color: var(--muted); }
+  .typing span { display: inline-block; width: 7px; height: 7px; margin-right: 4px;
+                 border-radius: 50%; background: var(--c); animation: blink 1s infinite alternate; }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { to { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .typing span { animation: none; } }
+
+  .composer-wrap { padding: 0 16px 16px; }
+  .composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px;
+              background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .composer:focus-within { border-color: var(--accent); }
+  #text { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: transparent;
+          max-height: 180px; padding: 6px 0; line-height: 1.5; }
+  #send { width: 38px; height: 38px; flex: none; border: 0; background: var(--accent);
+          color: var(--bg); font-size: 20px; }
+  .hint { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 700px) {
+    body { flex-direction: column; }
+    aside { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px;
+            padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .brand { flex: 1; }
+    .models { width: 100%; grid-template-columns: 1fr 1fr; }
+    .models p, .models small, .history p { display: none; }
+    .history { width: 100%; flex: none; flex-direction: row; overflow-x: auto; }
+    .history button { max-width: 160px; }
+  }
+</style>
+</head>
+<body data-model="groq">
+  <aside>
+    <div class="brand"><span class="dot"></span>AI Switch</div>
+    <button id="newChat">+ New chat</button>
+    <div class="models">
+      <p>Model</p>
+      <button data-model="groq" aria-pressed="true">Groq<small>Fast responses</small></button>
+      <button data-model="gemini" aria-pressed="false">Gemini<small>By Google</small></button>
+    </div>
+    <div class="history" id="history"></div>
+  </aside>
+
+  <main>
+    <div id="scroll">
+      <div id="empty">
+        <h1>What can I help you with?</h1>
+        <p>Pick a model and ask anything. You can switch models mid-chat.</p>
+        <div class="chips">
+          <button>Explain deadlocks in simple terms</button>
+          <button>Write a binary search in C</button>
+          <button>Quiz me on SQL joins</button>
+        </div>
+      </div>
+      <div id="chat" aria-live="polite"></div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="text" rows="1" placeholder="Message Groq" aria-label="Message"></textarea>
+        <button id="send" aria-label="Send message" disabled>↑</button>
+      </div>
+      <p class="hint">Enter to send, Shift+Enter for a new line. AI can make mistakes.</p>
+    </div>
+  </main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const chat = $("chat"), empty = $("empty"), scroll = $("scroll");
+  const text = $("text"), sendButton = $("send"), newChat = $("newChat");
+  const modelButtons = document.querySelectorAll(".models button");
+  const names = { groq: "Groq", gemini: "Gemini" };
+  let provider = "groq";
+  let conversationId = null;  // null means a new chat
+  let busy = false;
+  let chats = [];    // saved in this browser: [{ id, title, messages }]
+  let current = null;
+  try { chats = JSON.parse(localStorage.getItem("aiswitch-chats")) || []; } catch {}
+
+  function save() {
+    try { localStorage.setItem("aiswitch-chats", JSON.stringify(chats)); } catch {}
+  }
+
+  function renderHistory() {
+    const list = $("history");
+    list.replaceChildren(element("p", "", "Recent chats"));
+    chats.forEach((item) => {
+      const button = element("button", item === current ? "active" : "", item.title);
+      button.disabled = busy;
+      button.onclick = () => openChat(item);
+      list.appendChild(button);
+    });
+  }
+
+  function openChat(item) {
+    current = item;
+    conversationId = item.id;
+    chat.replaceChildren();
+    empty.hidden = true;
+    item.messages.forEach((m) =>
+      m.role === "user" ? showUser(m.text) : showReply(m.provider, m.text, m.model));
+    renderHistory();
+  }
+
+  // Handles **bold** and `code` inside one line.
+  function inline(target, line) {
+    line.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        target.appendChild(element("strong", "", part.slice(2, -2)));
+      } else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+        target.appendChild(element("code", "", part.slice(1, -1)));
+      } else {
+        target.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
+  function paragraphs(text) {
+    const box = element("div", "");
+    text.split("\n").forEach((line) => {
+      const heading = line.match(/^#{1,6} +(.*)/);
+      const row = element("div", heading ? "body head" : "body");
+      inline(row, heading ? heading[1] : line.replace(/^(\s*)[*-] +/, "$1• ") || " ");
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  function element(tag, className, content) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (content !== undefined) el.textContent = content;
+    return el;
+  }
+
+  function toBottom() { scroll.scrollTop = scroll.scrollHeight; }
+
+  function add(node) {
+    empty.hidden = true;
+    chat.appendChild(node);
+    toBottom();
+    return node;
+  }
+
+  // Shows ``` blocks as code. Uses textContent only, so replies can't inject HTML.
+  function format(reply) {
+    const body = element("div", "");
+    reply.split("```").forEach((part, i) => {
+      if (i % 2) {
+        body.appendChild(element("pre", "", part.replace(/^[\w+#-]*\n/, "").trimEnd()));
+      } else if (part.trim()) {
+        body.appendChild(paragraphs(part.trim()));
+      }
+    });
+    return body;
+  }
+
+  function showUser(message) {
+    const box = element("div", "msg user");
+    box.appendChild(element("div", "body", message));
+    return add(box);
+  }
+
+  function showReply(model, reply, modelName) {
+    const box = element("div", "msg ai " + model);
+    const copy = element("button", "copy", "Copy");
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(reply);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Copy failed";
+      }
+      setTimeout(() => copy.textContent = "Copy", 1500);
+    };
+    const who = element("div", "who", names[model] || model);
+    if (modelName) who.appendChild(element("small", "", modelName));
+    box.append(who, format(reply), copy);
+    add(box);
+  }
+
+  function showTyping(model) {
+    const box = element("div", "msg ai " + model);
+    const dots = element("div", "typing");
+    dots.append(element("span", ""), element("span", ""), element("span", ""));
+    box.append(element("div", "who", names[model]), dots);
+    return add(box);
+  }
+
+  function resize() {
+    text.style.height = "auto";
+    text.style.height = text.scrollHeight + "px";
+    sendButton.disabled = busy || !text.value.trim();
+  }
+
+  function setBusy(value) {
+    busy = value;
+    newChat.disabled = value;
+    renderHistory();
+    resize();
+  }
+
+  async function send() {
+    const message = text.value.trim();
+    if (!message || busy) return;
+    const model = provider;
+    showUser(message);
+    const typing = showTyping(model);
+    text.value = "";
+    setBusy(true);
+
+    try {
+      const response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, conversation_id: conversationId, provider: model })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.reply) {
+        throw new Error(typeof data.detail === "string"
+          ? data.detail : "Request failed (status " + response.status + "). Try again.");
+      }
+      conversationId = data.conversation_id;
+      typing.remove();
+      showReply(data.provider, data.reply, data.model);
+      if (!current) {
+        current = { id: data.conversation_id, title: message.slice(0, 40), messages: [] };
+        chats.unshift(current);
+      }
+      current.messages.push({ role: "user", text: message },
+        { role: "assistant", text: data.reply, provider: data.provider, model: data.model });
+      save();
+    } catch (error) {
+      typing.remove();
+      add(element("div", "msg error", error.message));
+      if (!text.value) text.value = message;  // put it back so you can retry
+    }
+    setBusy(false);
+    text.focus();
+  }
+
+  modelButtons.forEach((button) => button.onclick = () => {
+    provider = button.dataset.model;
+    document.body.dataset.model = provider;
+    text.placeholder = "Message " + names[provider];
+    modelButtons.forEach((b) => b.setAttribute("aria-pressed", b === button));
+    text.focus();
+  });
+
+  document.querySelectorAll(".chips button").forEach((chip) => chip.onclick = () => {
+    text.value = chip.textContent;
+    send();
+  });
+
+  newChat.onclick = () => {
+    conversationId = null;
+    current = null;
+    renderHistory();
+    chat.replaceChildren();
+    empty.hidden = false;
+    text.value = "";
+    resize();
+    text.focus();
+  };
+
+  text.oninput = resize;
+  text.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      send();
+    }
+  };
+  sendButton.onclick = send;
+  renderHistory();
+</script>
+</body>
+</html>
