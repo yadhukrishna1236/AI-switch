@@ -23,30 +23,30 @@ class Message(Base):
 
 
 engine = create_engine("sqlite:///chat.db")
-Base.metadata.create_all(engine)
-
-
-def create_conversation():
+def get_session():
     with Session(engine) as session:
-        conversation=Conversation()
-        session.add(conversation)
-        session.commit()
-        return conversation.id
-
-def add_message(conversation_id, role, content, provider=None, model=None):
-    with Session(engine) as session:
-        session.add(Message(
-            conversation_id=conversation_id,role=role,content=content,
-            provider=provider,model=model,
-        ))
-        session.commit()
+        yield session
 
 
-def get_messages(conversation_id):
-    with Session(engine) as session:
-        query = (
-            select(Message)
-            .where(Message.conversation_id == conversation_id)
-            .order_by(Message.id)
-        )
-        return [{"role": m.role,"content": m.content} for m in session.scalars(query)]
+def create_conversation(session):
+    conversation = Conversation()
+    session.add(conversation)
+    session.commit()
+    return conversation.id
+
+
+def add_message(session, conversation_id, role, content, provider=None, model=None):
+    session.add(Message(
+        conversation_id=conversation_id, role=role, content=content,
+        provider=provider, model=model,
+    ))
+    session.commit()
+
+
+def get_messages(session, conversation_id):
+    query = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.id)
+    )
+    return [{"role": m.role, "content": m.content} for m in session.scalars(query)]
