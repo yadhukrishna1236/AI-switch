@@ -23,11 +23,11 @@ class Message(Base):
     provider:Mapped[str | None]
     model:Mapped[str | None]
 
-
 load_dotenv()
 url = os.getenv("DATABASE_URL", "sqlite:///chat.db")
 url = url.replace("postgresql://", "postgresql+psycopg://", 1)
 engine = create_engine(url, pool_pre_ping=True)
+Base.metadata.create_all(engine)
 
 def get_session():
     with Session(engine) as session:
