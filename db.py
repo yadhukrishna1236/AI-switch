@@ -1,3 +1,5 @@
+import os
+from dotenv import load_dotenv
 from sqlalchemy import ForeignKey, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -22,7 +24,11 @@ class Message(Base):
     model:Mapped[str | None]
 
 
-engine = create_engine("sqlite:///chat.db")
+load_dotenv()
+url = os.getenv("DATABASE_URL", "sqlite:///chat.db")
+url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(url, pool_pre_ping=True)
+
 def get_session():
     with Session(engine) as session:
         yield session

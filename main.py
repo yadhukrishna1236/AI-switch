@@ -1,3 +1,8 @@
+import base64
+import os
+import secrets
+from fastapi import Request, Response
+
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -11,6 +16,15 @@ from providers import ProviderError, get_provider
 app = FastAPI()
 
 
+@app.middleware("http")
+async def require_password(request: Request, call_next):
+    password = os.getenv("APP_PASSWORD")
+    if password:
+        expected = "Basic " + base64.b64encode(f"demo:{password}".encode()).decode()
+        given = request.headers.get("authorization", "")
+        if not secrets.compare_digest(given.encode(), expected.encode()):
+            return Response("Login required", 401, {"WWW-Authenticate": "Basic"})
+    return await call_next(request)
 
 @app.get("/")
 def home():
