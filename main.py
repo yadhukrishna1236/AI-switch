@@ -31,6 +31,7 @@ def home():
     return FileResponse("frontend/index.html")
 
 
+
 class ChatRequest(BaseModel):
     message:str
     conversation_id:int | None=None
